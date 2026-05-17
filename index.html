@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SAYURA - Sinhala Voice Generator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #0f0f14;
+    color: #e8e8f0;
+    min-height: 100vh;
+  }
+  .sinhala { font-family: 'Noto Sans Sinhala', sans-serif; }
+
+  /* Gradient backgrounds */
+  .hero-bg {
+    background: linear-gradient(135deg, #0f0f14 0%, #1a0f2e 50%, #0f1a2e 100%);
+  }
+  .card {
+    background: #18181f;
+    border: 1px solid #2a2a38;
+    border-radius: 16px;
+  }
+  .card-inner {
+    background: #1f1f2a;
+    border: 1px solid #2a2a38;
+    border-radius: 12px;
+  }
+
+  /* Buttons */
+  .btn-primary {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: #2a2a38;
+    color: #e8e8f0;
+    border: 1px solid #3a3a50;
+    border-radius: 10px;
+    padding: 10px 20px;
+    font-weight: 500;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover { background: #33334a; }
+
+  /* Form elements */
+  textarea, select, input[type="text"], input[type="password"] {
+    background: #0f0f14;
+    border: 1px solid #2a2a38;
+    border-radius: 10px;
+    color: #e8e8f0;
+    padding: 12px 14px;
+    font-size: 15px;
+    width: 100%;
+    transition: border-color 0.2s;
+    font-family: 'Noto Sans Sinhala', 'Inter', sans-serif;
+    outline: none;
+  }
+  textarea:focus, select:focus, input:focus {
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+  }
+  select option { background: #18181f; }
+
+  /* Usage bar */
+  .usage-bar {
+    height: 6px;
+    background: #2a2a38;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .usage-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #7c3aed, #4f46e5);
+    transition: width 0.5s ease;
+  }
+
+  /* Settings panel */
+  .settings-panel {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+  }
+  .settings-panel.open { display: flex; align-items: center; justify-content: center; }
+  .settings-box {
+    background: #18181f;
+    border: 1px solid #2a2a38;
+    border-radius: 20px;
+    padding: 28px;
+    width: 100%;
+    max-width: 480px;
+    margin: 16px;
+  }
+
+  /* Audio player */
+  audio { width: 100%; accent-color: #7c3aed; }
+  audio::-webkit-media-controls-panel { background: #1f1f2a; }
+
+  /* Spinner */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Badge */
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 99px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .badge-purple { background: rgba(124,58,237,0.2); color: #a78bfa; }
+  .badge-green { background: rgba(16,185,129,0.15); color: #34d399; }
+  .badge-red { background: rgba(239,68,68,0.15); color: #f87171; }
+
+  /* Waveform animation */
+  .wave-bars { display: flex; align-items: center; gap: 3px; height: 32px; }
+  .wave-bar {
+    width: 3px;
+    background: #7c3aed;
+    border-radius: 99px;
+    animation: wave 1.2s ease-in-out infinite;
+  }
+  .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { animation-delay: 0.4s; }
+  @keyframes wave {
+    0%, 100% { height: 4px; }
+    50% { height: 24px; }
+  }
+
+  /* Tooltip */
+  .tooltip { position: relative; }
+  .tooltip .tip {
+    display: none;
+    position: absolute;
+    bottom: 110%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2a2a38;
+    color: #e8e8f0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .tooltip:hover .tip { display: block; }
+
+  /* History items */
+  .history-item {
+    background: #1f1f2a;
+    border: 1px solid #2a2a38;
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .history-item:hover { border-color: #7c3aed; }
+
+  /* Copy button */
+  .copy-btn {
+    background: transparent;
+    border: 1px solid #3a3a50;
+    border-radius: 8px;
+    color: #9090a8;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .copy-btn:hover { background: #2a2a38; color: #e8e8f0; }
+
+  /* Tab */
+  .tab { cursor: pointer; padding: 6px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #9090a8; transition: all 0.2s; }
+  .tab.active { background: #2a2a38; color: #e8e8f0; }
+</style>
+</head>
+<body class="hero-bg">
+
+<!-- Settings Panel -->
+<div class="settings-panel" id="settingsPanel">
+  <div class="settings-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <h2 style="font-size:18px; font-weight:700;">⚙️ Settings</h2>
+      <button onclick="closeSettings()" class="btn-secondary" style="width:auto; padding:6px 14px;">Close</button>
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">Gemini API Key</label>
+      <div style="position:relative;">
+        <input type="password" id="apiKeyInput" placeholder="AIza..." style="padding-right:90px;" />
+        <button onclick="toggleApiKeyVisibility()" id="toggleBtn" class="copy-btn" style="position:absolute; right:8px; top:50%; transform:translateY(-50%);">Show</button>
+      </div>
+      <p style="font-size:12px; color:#606078; margin-top:6px;">
+        API key local storage වල save කෙරේ. කිසිම server එකකට යවන්නේ නැත.
+        <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#a78bfa; text-decoration:none;">Key ගන්න →</a>
+      </p>
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">Daily Usage Reset</label>
+      <p style="font-size:13px; color:#606078; margin-bottom:10px;">දිනකට characters 5000ක් free limit. කාල reset කරන්න:</p>
+      <button onclick="resetUsage()" class="btn-secondary" style="width:auto;">Usage Reset කරන්න</button>
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">History Clear</label>
+      <button onclick="clearHistory()" class="btn-secondary" style="width:auto; background:rgba(239,68,68,0.1); border-color:rgba(239,68,68,0.3); color:#f87171;">History Delete කරන්න</button>
+    </div>
+
+    <button onclick="saveSettings()" class="btn-primary" style="margin-top:4px;">✓ Settings Save කරන්න</button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div style="max-width:800px; margin:0 auto; padding:24px 16px;">
+
+  <!-- Header -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:32px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+        <div style="width:36px; height:36px; background:linear-gradient(135deg,#7c3aed,#4f46e5); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px;">🎙</div>
+        <h1 style="font-size:22px; font-weight:700; background:linear-gradient(135deg,#a78bfa,#818cf8); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">SAYURA</h1>
+        <span class="badge badge-purple">TTS</span>
+      </div>
+      <p style="font-size:13px; color:#6060a0;" class="sinhala">සිංහල හඬ නිර්මාතෘ</p>
+    </div>
+    <button onclick="openSettings()" class="btn-secondary" style="display:flex; align-items:center; gap:6px; width:auto;">
+      <span>⚙️</span> Settings
+    </button>
+  </div>
+
+  <!-- API Key Warning -->
+  <div id="apiWarning" class="card" style="padding:16px; margin-bottom:20px; border-color:rgba(239,68,68,0.3); background:rgba(239,68,68,0.05); display:none;">
+    <p style="font-size:14px; color:#f87171; display:flex; align-items:center; gap:8px;">
+      ⚠️ API Key set කර නැත. Settings open කර key enter කරන්න.
+      <button onclick="openSettings()" style="background:rgba(239,68,68,0.2); border:none; color:#f87171; border-radius:6px; padding:4px 10px; cursor:pointer; font-size:12px; margin-left:auto;">Set Key</button>
+    </p>
+  </div>
+
+  <!-- Usage Bar -->
+  <div class="card" style="padding:16px; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <span style="font-size:13px; color:#9090a8; font-weight:600;">Daily Usage</span>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="usageText" style="font-size:13px; color:#e8e8f0;">0 / 5000 chars</span>
+        <span id="usageBadge" class="badge badge-green">OK</span>
+      </div>
+    </div>
+    <div class="usage-bar">
+      <div class="usage-fill" id="usageFill" style="width:0%;"></div>
+    </div>
+    <p style="font-size:11px; color:#5050a0; margin-top:6px;" id="resetTimeText">හෙට reset වේ</p>
+  </div>
+
+  <!-- Tabs -->
+  <div style="display:flex; gap:6px; margin-bottom:20px; background:#18181f; padding:6px; border-radius:12px; border:1px solid #2a2a38;">
+    <div class="tab active" id="tab-gen" onclick="switchTab('gen')">🎙 Generate</div>
+    <div class="tab" id="tab-hist" onclick="switchTab('hist')">📋 History</div>
+    <div class="tab" id="tab-tips" onclick="switchTab('tips')">💡 YouTube Tips</div>
+  </div>
+
+  <!-- Generator Tab -->
+  <div id="pane-gen">
+    <div class="card" style="padding:24px;">
+
+      <!-- Text Input -->
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">සිංහල Text</label>
+          <span id="charCount" style="font-size:12px; color:#6060a0;">0 chars</span>
+        </div>
+        <textarea id="textInput" rows="5" placeholder="ඔබේ සිංහල text මෙහි ලියන්න..." oninput="updateCharCount()" class="sinhala"></textarea>
+      </div>
+
+      <!-- Options Grid -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+        <div>
+          <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">Emotion</label>
+          <select id="emotionSelect">
+            <option value="Professional">Professional 🎙</option>
+            <option value="Happy">Happy 😊</option>
+            <option value="Excited">Excited 🎉</option>
+            <option value="Calm">Calm 😌</option>
+            <option value="Sad">Sad 😢</option>
+            <option value="Angry">Angry 😠</option>
+            <option value="Funny">Funny 😄</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">Voice Type</label>
+          <select id="voiceSelect">
+            <option value="Male - Young Adult">Male - Young Adult</option>
+            <option value="Female - Young Adult">Female - Young Adult</option>
+            <option value="Male - Middle-Aged">Male - Middle-Aged</option>
+            <option value="Female - Middle-Aged">Female - Middle-Aged</option>
+            <option value="Male - Old">Male - Old</option>
+            <option value="Female - Old">Female - Old</option>
+            <option value="Male - Child">Male - Child</option>
+            <option value="Female - Child">Female - Child</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Speed & Pitch -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
+        <div>
+          <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">Speed: <span id="speedVal">1.0x</span></label>
+          <input type="range" id="speedSlider" min="0.5" max="2" step="0.1" value="1" oninput="document.getElementById('speedVal').textContent=this.value+'x'" style="width:100%; accent-color:#7c3aed;">
+        </div>
+        <div>
+          <label style="font-size:13px; color:#9090a8; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:8px;">YouTube Type</label>
+          <select id="ytTypeSelect" onchange="applyYTPreset()">
+            <option value="custom">Custom</option>
+            <option value="intro">Intro / Hook</option>
+            <option value="narration">Narration</option>
+            <option value="outro">Outro / CTA</option>
+            <option value="tutorial">Tutorial</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Generate Button -->
+      <button class="btn-primary" id="generateBtn" onclick="generateVoice()">
+        🎙 Generate Voice
+      </button>
+
+      <!-- Error -->
+      <div id="errorBox" style="display:none; margin-top:16px; padding:14px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:10px; font-size:14px; color:#f87171;"></div>
+
+      <!-- Result -->
+      <div id="resultBox" style="display:none; margin-top:20px;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+          <div class="wave-bars" id="waveAnim" style="display:none;">
+            <div class="wave-bar" style="height:6px;"></div>
+            <div class="wave-bar" style="height:12px;"></div>
+            <div class="wave-bar" style="height:20px;"></div>
+            <div class="wave-bar" style="height:14px;"></div>
+            <div class="wave-bar" style="height:8px;"></div>
+          </div>
+          <span style="font-size:13px; color:#9090a8; font-weight:600;">Generated Audio</span>
+          <span class="badge badge-green" style="margin-left:auto;">✓ Ready</span>
+        </div>
+        <audio id="audioPlayer" controls style="margin-bottom:12px;"></audio>
+        <div style="display:flex; gap:8px;">
+          <button onclick="downloadAudio()" class="btn-secondary" style="flex:1;">⬇ Download WAV</button>
+          <button onclick="addToHistory()" class="btn-secondary" style="flex:1;">📋 History Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Tab -->
+  <div id="pane-hist" style="display:none;">
+    <div class="card" style="padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:16px; font-weight:600;">Recent Generations</h3>
+        <span id="histCount" style="font-size:12px; color:#6060a0;">0 items</span>
+      </div>
+      <div id="historyList" style="display:flex; flex-direction:column; gap:10px;">
+        <p style="color:#6060a0; font-size:14px; text-align:center; padding:40px 0;">History නැත. Generate කරලා add කරන්න.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- YouTube Tips Tab -->
+  <div id="pane-tips" style="display:none;">
+    <div class="card" style="padding:24px;">
+      <h3 style="font-size:16px; font-weight:600; margin-bottom:20px;">🎬 YouTube Voice Guide</h3>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+
+        <div class="card-inner" style="padding:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:8px;">
+            <h4 style="font-size:14px; font-weight:600; color:#a78bfa;">Intro / Hook (0-15 sec)</h4>
+            <span class="badge badge-purple">Excited</span>
+          </div>
+          <p style="font-size:13px; color:#9090a8; line-height:1.6; margin-bottom:10px;" class="sinhala">ප්‍රශ්නයකින් හෝ놀라ශ්චිමකින් පටන් ගන්න. Speed: 1.1x, Excited emotion use කරන්න.</p>
+          <button onclick="loadTemplate('intro')" class="copy-btn">Template load →</button>
+        </div>
+
+        <div class="card-inner" style="padding:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:8px;">
+            <h4 style="font-size:14px; font-weight:600; color:#34d399;">Main Narration</h4>
+            <span class="badge badge-green">Professional</span>
+          </div>
+          <p style="font-size:13px; color:#9090a8; line-height:1.6; margin-bottom:10px;" class="sinhala">Clear, slow narration. Speed: 0.9x, Professional emotion. Male - Young Adult voice best.</p>
+          <button onclick="loadTemplate('narration')" class="copy-btn">Template load →</button>
+        </div>
+
+        <div class="card-inner" style="padding:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:8px;">
+            <h4 style="font-size:14px; font-weight:600; color:#fbbf24;">Outro / CTA</h4>
+            <span class="badge" style="background:rgba(251,191,36,0.15); color:#fbbf24;">Happy</span>
+          </div>
+          <p style="font-size:13px; color:#9090a8; line-height:1.6; margin-bottom:10px;" class="sinhala">Subscribe, like කරන්න කියන්ට happy tone use කරන්න. Speed: 1.0x.</p>
+          <button onclick="loadTemplate('outro')" class="copy-btn">Template load →</button>
+        </div>
+
+        <div class="card-inner" style="padding:16px;">
+          <h4 style="font-size:14px; font-weight:600; color:#818cf8; margin-bottom:8px;">💡 Pro Tips — හොඳ Pronunciation සඳහා</h4>
+          <ul style="font-size:13px; color:#9090a8; line-height:1.9; padding-left:16px;" class="sinhala">
+            <li>Numbers words ලෙස ලියන්න: <span style="color:#a78bfa;">"2024"</span> → <span style="color:#34d399;">"දෙදාහ විස්සේ"</span></li>
+            <li>English words Sinhala script වලින් ලියන්න: <span style="color:#a78bfa;">"subscribe"</span> → <span style="color:#34d399;">"සබ්ස්ක්‍රයිබ්"</span></li>
+            <li>Punctuation හරියට use කරන්න — comma (,) = short pause, full stop (.) = long pause</li>
+            <li>දීර්ඝ sentences කෙටි කරන්න — phrase by phrase generate කරන්නම් හොඳයි</li>
+            <li>Hard words repeat කරලා try කරන්න — voice sometimes varies per generation</li>
+            <li>Video sections separately generate කරලා Audacity වලින් join කරන්න</li>
+            <li><span style="color:#fbbf24;">⚠</span> "ළ" සහ "ල", "ණ" සහ "න" — AI correctly pronounce කරනවා නිසා හරිම use කරන්න</li>
+          </ul>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="text-align:center; margin-top:24px; padding-bottom:24px;">
+    <p style="font-size:12px; color:#3a3a50;">Powered by Google Gemini TTS · <span class="sinhala">ඔබේ YouTube channel සඳහා</span></p>
+  </div>
+
+</div>
+
+<script>
+// ===== State =====
+let currentAudioBlob = null;
+let currentText = '';
+let history = [];
+const FREE_LIMIT = 5000;
+
+// Voice map
+const voiceMap = {
+  'Male - Young Adult': 'Puck',
+  'Female - Young Adult': 'Kore',
+  'Male - Middle-Aged': 'Fenrir',
+  'Female - Middle-Aged': 'Zephyr',
+  'Male - Old': 'Charon',
+  'Female - Old': 'Kore',
+  'Male - Child': 'Puck',
+  'Female - Child': 'Kore'
+};
+
+// YT Presets
+const ytPresets = {
+  intro: { emotion: 'Excited', speed: 1.1 },
+  narration: { emotion: 'Professional', speed: 0.9 },
+  outro: { emotion: 'Happy', speed: 1.0 },
+  tutorial: { emotion: 'Calm', speed: 0.9 }
+};
+
+// Templates
+const templates = {
+  intro: 'අද අපි කතා කරන්නේ...\nමෙය ඔබ දැකලා නෑ!\nඅවධානය! ඉතා වැදගත් දෙයක්...',
+  narration: 'ප්‍රථමව, අපි බලමු...\nඑහෙනම් දැන් ඊළඟ කොටස...\nමෙය ඉතා සරළ ක්‍රමයකි.',
+  outro: 'ස්තූතියි video එක බලාගත්තාට!\nLike කරන්න, Subscribe කරන්න.\nඊළඟ video එකෙදී හමුවෙමු!'
+};
+
+// ===== Init =====
+window.onload = () => {
+  loadSettings();
+  loadHistory();
+  updateUsageUI();
+  checkApiKey();
+};
+
+// ===== Settings =====
+function openSettings() {
+  const key = localStorage.getItem('sayura_api_key') || '';
+  document.getElementById('apiKeyInput').value = key;
+  document.getElementById('settingsPanel').classList.add('open');
+}
+function closeSettings() {
+  document.getElementById('settingsPanel').classList.remove('open');
+}
+function saveSettings() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('sayura_api_key', key);
+  checkApiKey();
+  closeSettings();
+}
+function loadSettings() {
+  const key = localStorage.getItem('sayura_api_key') || '';
+  document.getElementById('apiKeyInput').value = key;
+}
+function checkApiKey() {
+  const key = localStorage.getItem('sayura_api_key') || '';
+  const warn = document.getElementById('apiWarning');
+  warn.style.display = key ? 'none' : 'block';
+}
+function toggleApiKeyVisibility() {
+  const inp = document.getElementById('apiKeyInput');
+  const btn = document.getElementById('toggleBtn');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = 'Hide'; }
+  else { inp.type = 'password'; btn.textContent = 'Show'; }
+}
+
+// ===== Usage =====
+function getTodayKey() {
+  return 'sayura_usage_' + new Date().toDateString();
+}
+function getUsage() {
+  return parseInt(localStorage.getItem(getTodayKey()) || '0');
+}
+function addUsage(chars) {
+  const current = getUsage();
+  localStorage.setItem(getTodayKey(), current + chars);
+  updateUsageUI();
+}
+function resetUsage() {
+  localStorage.setItem(getTodayKey(), '0');
+  updateUsageUI();
+  alert('Usage reset කෙරිණ!');
+}
+function updateUsageUI() {
+  const used = getUsage();
+  const pct = Math.min((used / FREE_LIMIT) * 100, 100);
+  document.getElementById('usageText').textContent = used + ' / ' + FREE_LIMIT + ' chars';
+  document.getElementById('usageFill').style.width = pct + '%';
+  const badge = document.getElementById('usageBadge');
+  if (pct >= 100) {
+    badge.className = 'badge badge-red';
+    badge.textContent = 'Limit!';
+    document.getElementById('usageFill').style.background = 'linear-gradient(90deg,#ef4444,#dc2626)';
+  } else if (pct >= 80) {
+    badge.className = 'badge';
+    badge.style.cssText = 'background:rgba(251,191,36,0.15);color:#fbbf24;font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;letter-spacing:0.05em;text-transform:uppercase;';
+    badge.textContent = 'Near limit';
+    document.getElementById('usageFill').style.background = 'linear-gradient(90deg,#f59e0b,#d97706)';
+  } else {
+    badge.className = 'badge badge-green';
+    badge.textContent = 'OK';
+  }
+  // Reset time
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(0,0,0,0);
+  const hrs = Math.ceil((tomorrow - new Date()) / 3600000);
+  document.getElementById('resetTimeText').textContent = 'Reset: ' + hrs + ' ගණකින්';
+}
+
+// ===== Char Count =====
+function updateCharCount() {
+  const txt = document.getElementById('textInput').value;
+  const el = document.getElementById('charCount');
+  el.textContent = txt.length + ' chars';
+  const rem = FREE_LIMIT - getUsage();
+  if (txt.length > rem) el.style.color = '#f87171';
+  else el.style.color = '#6060a0';
+}
+
+// ===== YT Presets =====
+function applyYTPreset() {
+  const type = document.getElementById('ytTypeSelect').value;
+  if (type === 'custom') return;
+  const preset = ytPresets[type];
+  document.getElementById('emotionSelect').value = preset.emotion;
+  document.getElementById('speedSlider').value = preset.speed;
+  document.getElementById('speedVal').textContent = preset.speed + 'x';
+}
+
+// ===== Templates =====
+function loadTemplate(type) {
+  document.getElementById('textInput').value = templates[type];
+  updateCharCount();
+  switchTab('gen');
+}
+
+// ===== PCM to WAV =====
+function pcmToWav(pcmData, sampleRate, numChannels, bitsPerSample) {
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const dataSize = pcmData.length;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+  const ws = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  ws(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); ws(8, 'WAVE');
+  ws(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true); view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  ws(36, 'data'); view.setUint32(40, dataSize, true);
+  for (let i = 0; i < dataSize; i++) view.setUint8(44 + i, pcmData[i]);
+  return new Blob([view], { type: 'audio/wav' });
+}
+
+// ===== Generate =====
+async function generateVoice() {
+  const apiKey = localStorage.getItem('sayura_api_key') || '';
+  if (!apiKey) { openSettings(); return; }
+
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) { showError('Text enter කරන්න.'); return; }
+
+  const used = getUsage();
+  if (used + text.length > FREE_LIMIT) {
+    showError('Daily limit (' + FREE_LIMIT + ' chars) exceed කෙරිණ. හෙට reset වේ, නැතිනම් Settings → Reset.');
+    return;
+  }
+
+  const emotion = document.getElementById('emotionSelect').value;
+  const voiceType = document.getElementById('voiceSelect').value;
+  const voiceName = voiceMap[voiceType] || 'Puck';
+  const speed = parseFloat(document.getElementById('speedSlider').value);
+
+  // UI: loading
+  const btn = document.getElementById('generateBtn');
+  btn.innerHTML = '<span class="spinner"></span> Generating...';
+  btn.disabled = true;
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('resultBox').style.display = 'none';
+
+  const emotionGuide = {
+    'Professional': 'clear, formal, authoritative',
+    'Happy':        'warm, cheerful, upbeat',
+    'Excited':      'energetic, enthusiastic, lively',
+    'Calm':         'slow, gentle, soothing',
+    'Sad':          'soft, slow, melancholic',
+    'Angry':        'firm, intense, forceful',
+    'Funny':        'playful, light, humorous'
+  };
+  const toneDesc = emotionGuide[emotion] || 'natural';
+  const speedNote = speed !== 1.0 ? ` Speak at ${speed}x normal speed.` : '';
+
+  const prompt = `You are a native Sinhala (සිංහල) speaker from Sri Lanka. Read the following text in fluent, natural Sinhala with correct pronunciation of every Sinhala character and vowel mark. Use a ${toneDesc} tone.${speedNote} Do not translate — speak exactly as written. Do not add any English. Sinhala text:\n\n${text}`;
+
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + apiKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            languageCode: 'si-LK',
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } }
+          }
+        }
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'API error');
+
+    const base64 = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!base64) throw new Error('Audio data නොලැබිණ. API key valid ද?');
+
+    // Decode base64
+    const binaryStr = atob(base64);
+    const bytes = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
+
+    currentAudioBlob = pcmToWav(bytes, 24000, 1, 16);
+    currentText = text;
+
+    const url = URL.createObjectURL(currentAudioBlob);
+    document.getElementById('audioPlayer').src = url;
+    document.getElementById('resultBox').style.display = 'block';
+    document.getElementById('waveAnim').style.display = 'flex';
+    setTimeout(() => { document.getElementById('waveAnim').style.display = 'none'; }, 3000);
+
+    addUsage(text.length);
+
+  } catch (err) {
+    showError('Error: ' + err.message);
+  } finally {
+    btn.innerHTML = '🎙 Generate Voice';
+    btn.disabled = false;
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ===== Download =====
+function downloadAudio() {
+  if (!currentAudioBlob) return;
+  const a = document.createElement('a');
+  const safe = currentText.substring(0, 20).replace(/[^a-zA-Z0-9\u0D80-\u0DFF]/g, '_');
+  a.download = 'sayura_' + safe + '_' + Date.now() + '.wav';
+  a.href = URL.createObjectURL(currentAudioBlob);
+  a.click();
+}
+
+// ===== History =====
+function loadHistory() {
+  try {
+    history = JSON.parse(localStorage.getItem('sayura_history') || '[]');
+  } catch { history = []; }
+  renderHistory();
+}
+function saveHistoryData() {
+  localStorage.setItem('sayura_history', JSON.stringify(history.slice(0, 50)));
+}
+function addToHistory() {
+  if (!currentText) return;
+  const emotion = document.getElementById('emotionSelect').value;
+  const voice = document.getElementById('voiceSelect').value;
+  history.unshift({
+    id: Date.now(),
+    text: currentText,
+    emotion,
+    voice,
+    time: new Date().toLocaleTimeString('si-LK')
+  });
+  saveHistoryData();
+  renderHistory();
+  alert('History add කෙරිණ!');
+}
+function clearHistory() {
+  if (!confirm('History delete කරන්නද?')) return;
+  history = [];
+  saveHistoryData();
+  renderHistory();
+}
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  document.getElementById('histCount').textContent = history.length + ' items';
+  if (!history.length) {
+    el.innerHTML = '<p style="color:#6060a0; font-size:14px; text-align:center; padding:40px 0;">History නැත.</p>';
+    return;
+  }
+  el.innerHTML = history.map(h => `
+    <div class="history-item" onclick="reloadFromHistory(${h.id})">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; gap:6px;">
+          <span class="badge badge-purple" style="font-size:10px;">${h.emotion}</span>
+          <span class="badge" style="font-size:10px; background:#2a2a38; color:#9090a8;">${h.voice.split(' - ')[0]} ${h.voice.split(' - ')[1] || ''}</span>
+        </div>
+        <span style="font-size:11px; color:#5050a0;">${h.time}</span>
+      </div>
+      <p style="font-size:13px; color:#c0c0d8; line-height:1.5;" class="sinhala">${h.text.substring(0,100)}${h.text.length > 100 ? '...' : ''}</p>
+    </div>
+  `).join('');
+}
+function reloadFromHistory(id) {
+  const item = history.find(h => h.id === id);
+  if (!item) return;
+  document.getElementById('textInput').value = item.text;
+  document.getElementById('emotionSelect').value = item.emotion;
+  document.getElementById('voiceSelect').value = item.voice;
+  updateCharCount();
+  switchTab('gen');
+}
+
+// ===== Tabs =====
+function switchTab(tab) {
+  ['gen','hist','tips'].forEach(t => {
+    document.getElementById('pane-' + t).style.display = t === tab ? 'block' : 'none';
+    document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+  });
+  if (tab === 'hist') renderHistory();
+}
+</script>
+</body>
+</html>
